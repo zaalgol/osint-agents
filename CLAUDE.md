@@ -99,7 +99,8 @@ How integration tests (`@pytest.mark.integration`) get a database:
 config/          settings.yaml, models.yaml, ontology.yaml, searxng/, searxng-tor/, keys/
 migrations/      alembic: schema + integrity triggers (append-only, custody chain, proof)
 prompts/         Claude job prompts + analyst_system.md
-evals/extraction gold.jsonl: multilingual hand-annotated extraction gold set
+evals/extraction gold.jsonl: annotated multilingual extraction gold set (52 docs, 9 languages);
+                 RESULTS.md: published scores, written by `osint eval report`
 plugins_local/   drop-in plugins, auto-discovered
 playbooks/       empty: playbook recipes were planned but not built (see Not built)
 web/             React GUI source (built output lives in src/osint/ui/static)
@@ -119,7 +120,8 @@ src/osint/
   resolution/    normalize (ICU translit), resolver, er (fuzzy + LLM judge), merge (reversible)
   linking/       corroboration (independent origins, contradictions, incident clusters),
                  linker (cross-investigation candidates), network (Neo4j key players)
-  llm/           local (Ollama, schema-constrained JSON, images), embed, claude_cli
+  llm/           local (Ollama, schema-constrained JSON, images), embed, claude_cli,
+                 tracing (optional Langfuse)
   analyst/       jobs (Claude job templates, cache, ledger), tools (MCP tool impls), revisions
   mcp_server/    the `osint` MCP server Claude talks to
   reports/       verify (citation gate), render (footnoted MD/HTML)
@@ -432,6 +434,43 @@ A failing report gets an automatic audit. It can be released only with
 `report-override`, which records the reason. `reports/render.py` writes footnotes with
 the URL, capture time, SHA-256 and the Admiralty code.
 
+## Evaluation and tracing
+
+**Extraction eval** (`evals/extraction.py`):
+
+- `evals/extraction/gold.jsonl`: one document per line with `id`, `lang`, `tags`, `text`,
+  `relevant` and the expected `entities`, `relations` (facts only: asserted or reported)
+  and `events` (`time` only when the text states it). All names are fictional.
+- Annotation rules:
+  - entities are named people, organizations, places and identifiers only (not "police"
+    or "gunmen"); a named ministry or agency is an organization
+  - denied and speculative statements produce no relation
+  - a meeting or contact is a `meeting` event, never `member_of`/`affiliated_with`
+  - inflected forms go in `aliases` (`Мурманске` for `Мурманск`)
+- `tests/test_phase5.py` enforces them where it can: names appear verbatim in the text,
+  relation endpoints are gold entities and fit the ontology, off-topic documents have no
+  annotations, and the gold scores 1.0 against itself.
+- Tags drive the report: `denial` and `speculative` documents measure false facts,
+  `irrelevant` ones measure relevance filtering.
+- `osint eval extraction --role <role> [--model <tag>]` saves a run to `data/evals/` with
+  the gold set's SHA-256. `osint eval report` writes `evals/extraction/RESULTS.md` from the
+  newest run per model on the **current** gold set; runs on older gold sets are ignored.
+- After changing the gold set, rerun the eval for each model before regenerating the
+  report.
+
+**Tracing** (`llm/tracing.py`, optional, `uv sync --extra observability`):
+
+- Off by default. `tracing.enabled` in settings, keys in `.env`
+  (`OSINT_TRACING__PUBLIC_KEY`, `OSINT_TRACING__SECRET_KEY`).
+- Traced: every local-model call (`LocalLLM._chat`, one generation per attempt, grouped
+  per queue task by `usage_tag`) and every Claude job (`ClaudeRunner.run`, one generation
+  per job with tokens, cache tokens and cost).
+- Metadata only unless `tracing.capture_content`; images are never uploaded.
+- A non-loopback host is refused unless `tracing.allow_remote`, since it would move
+  investigation data off the machine outside the network profile.
+- A tracing failure is logged at debug level and never fails the call. Tests replace the
+  tracer with a no-op (`tests/conftest.py`).
+
 ## Plugins
 
 - **Base classes** are in `core/plugins.py`:
@@ -530,8 +569,9 @@ the URL, capture time, SHA-256 and the Admiralty code.
   - new GUI endpoints: `tests/test_gui_api.py` with `FakeProc`
 - **After changing anything under `web/`,** run `npm run build` and commit the static
   output.
-- **README** is user-facing: features, how to use them, what the results mean. Put
-  internals here.
+- **README** is user-facing: features, how to use them, what the results mean. It opens
+  with a short overview for engineers (architecture, design decisions, evaluation); keep
+  that section brief and put internals here.
 
 ## Not built (and why)
 

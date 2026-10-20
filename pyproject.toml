@@ -41,6 +41,9 @@ media = [
     "faster-whisper>=1.1",          # speech-to-text for videos without captions
     "opencv-python-headless>=5.0",  # face redaction (YuNet detector; 4.x DLLs are blocked here)
 ]
+observability = [
+    "langfuse>=5.0",                # optional LLM tracing (config: tracing in settings.yaml)
+]
 dev = [
     "pytest>=8.3",
     "stix2>=3.0",

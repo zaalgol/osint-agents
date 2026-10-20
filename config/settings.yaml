@@ -68,13 +68,19 @@ collection:
 
 extraction:
   extractors: [llm]               # add gliner after: uv sync --extra ner
-  # agent = qwen3-abliterated 14B: ~8 s/doc, relations F1 0.50 (gold set, 2026-10-10)
+  # agent = qwen3-abliterated 14B: ~8 s/doc, relations F1 0.50 (8-doc gold set, 2026-10-10)
   # agent_heavy = qwen3.6 27B:   ~49 s/doc, relations F1 0.86; better for final/important runs
   llm_role: agent
   chunk_chars: 7000
   chunk_overlap: 400
   max_chunks_per_document: 8
   min_text_chars: 200
+
+tracing:                          # optional: trace LLM calls and Claude jobs in Langfuse
+  enabled: false                  # needs: uv sync --extra observability, keys in .env
+  host: http://127.0.0.1:3000     # self-hosted Langfuse; other hosts need allow_remote
+  capture_content: false          # false = model, tokens, latency, cost, errors only
+  allow_remote: false             # true lets investigation data leave this machine
 
 plugin_dirs:
   - plugins_local                 # drop-in plugins, auto-discovered

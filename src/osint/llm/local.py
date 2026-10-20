@@ -8,7 +8,8 @@ Backends:
     response_format=json_schema.
 
 Every call is validated with pydantic. On invalid output, the model gets one retry with
-the validation error. Calls are limited by a semaphore (llm_slots) and logged to run_log.
+the validation error. Calls are limited by a semaphore (llm_slots) and logged to run_log,
+and to Langfuse when tracing is on (llm/tracing.py).
 
 One chat model at a time (``exclusive``): the 14B extraction model and the 27B vision
 model don't fit in 16 GB of VRAM together, and Ollama then spills the second one into
@@ -34,6 +35,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from osint.core.config import LocalModels, LocalRole
+from osint.llm.tracing import Observation, get_tracer
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
@@ -188,7 +190,8 @@ class LocalLLM:
         messages = [{"role": "system", "content": system}, first]
         last_err: Exception | None = None
         for attempt in range(2):
-            raw, truncated = await self._chat(r, messages, schema)
+            raw, truncated = await self._chat(r, messages, schema, role_name=role,
+                                              attempt=attempt + 1)
             if truncated:
                 # hit max_output_tokens (often a repetition loop): ask again, more selectively;
                 # the cut-off answer is not sent back (long and useless)
@@ -219,8 +222,8 @@ class LocalLLM:
 
     # ------------------------------------------------------------------ backends
 
-    async def _chat(self, r: LocalRole, messages: list[dict],
-                    schema: type[BaseModel]) -> tuple[str, bool]:
+    async def _chat(self, r: LocalRole, messages: list[dict], schema: type[BaseModel],
+                    role_name: str = "", attempt: int = 1) -> tuple[str, bool]:
         prompt_hash = hashlib.sha256(
             json.dumps(messages, ensure_ascii=False).encode("utf-8")
         ).hexdigest()
@@ -228,15 +231,42 @@ class LocalLLM:
         await self._enter(r.model)            # before the semaphore: a waiter holds no slot
         try:
             async with self._sem:
-                if self.cfg.backend == "ollama":
-                    content, tin, tout, truncated = await self._ollama(r, messages, schema)
-                else:
-                    content, tin, tout, truncated = await self._openai(r, messages, schema)
+                # traced inside the slot, so the latency is the model's, not the queue's
+                obs = self._trace(r, messages, schema, role_name, attempt, prompt_hash)
+                try:
+                    if self.cfg.backend == "ollama":
+                        content, tin, tout, truncated = await self._ollama(r, messages, schema)
+                    else:
+                        content, tin, tout, truncated = await self._openai(r, messages, schema)
+                except BaseException as e:      # incl. cancellation (Ctrl+C pauses a run)
+                    obs.finish(error=e)
+                    raise
+                obs.finish(output=content, usage={"input": tin, "output": tout},
+                           warning="hit max_output_tokens" if truncated else None)
         finally:
             await self._leave()
         self.usage_log.append(LLMUsage(r.model, prompt_hash, tin, tout,
                                        int((time.monotonic() - t0) * 1000), usage_tag.get()))
         return content, truncated
+
+    def _trace(self, r: LocalRole, messages: list[dict], schema: type[BaseModel],
+               role_name: str, attempt: int, prompt_hash: str) -> Observation:
+        tracer = get_tracer()
+        if not tracer.enabled:
+            return Observation()
+        tag = usage_tag.get()
+        content = None
+        if tracer.capture_content:     # images are bytes: name them, don't upload them
+            content = [{k: (f"<{len(v)} image(s)>" if k == "images" else v)
+                        for k, v in m.items()} for m in messages]
+        return tracer.generation(
+            f"local:{role_name or r.model}", model=r.model, input=content,
+            metadata={"role": role_name, "schema": schema.__name__, "attempt": attempt,
+                      "backend": self.cfg.backend, "task_id": tag,
+                      "prompt_sha256": prompt_hash[:16]},
+            model_parameters={"temperature": r.temperature, "num_ctx": r.context,
+                              "max_output_tokens": r.max_output_tokens},
+            group=f"task-{tag}" if tag is not None else None)
 
     async def _ollama(self, r: LocalRole, messages, schema
                       ) -> tuple[str, int | None, int | None, bool]:

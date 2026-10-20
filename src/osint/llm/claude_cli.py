@@ -4,7 +4,8 @@ Each job:
   * gets its own MCP config: an `osint` server scoped to one investigation and toolset
   * runs with built-in tools DISABLED (--tools ""), only mcp__osint__* allowed, and
     --permission-mode dontAsk, so it can read and write the knowledge base and nothing else
-  * is recorded in the claude_job ledger (tokens, turns, duration, cost-equivalent)
+  * is recorded in the claude_job ledger (tokens, turns, duration, cost-equivalent), and
+    in Langfuse when tracing is on (llm/tracing.py)
   * is cached by (job, input hash): the same prompt over an unchanged knowledge base
     returns the stored result instead of spending quota
   * strips ANTHROPIC_API_KEY from the environment so usage bills to the subscription,
@@ -28,6 +29,7 @@ from sqlalchemy import select
 
 from osint.core.config import get_models_config, project_home
 from osint.core.context import App
+from osint.llm.tracing import get_tracer
 from osint.storage.db import ClaudeJob
 
 QUOTA_PATTERNS = re.compile(r"usage limit|rate[ _-]?limit|quota|too many requests|429", re.IGNORECASE)
@@ -144,12 +146,18 @@ class ClaudeRunner:
             env.pop("ANTHROPIC_API_KEY", None)      # bill the Max subscription, not the API
 
         started = datetime.now(UTC)
+        obs = get_tracer().generation(
+            f"claude:{job}", model=model, input={"system": system, "prompt": prompt},
+            metadata={"job": job, "job_id": job_id, "investigation_id": investigation_id,
+                      "toolset": toolset, "max_turns": max_turns},
+            group=f"claude-job-{job_id}")
         try:
             proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=self.timeout_s,
                                   cwd=str(project_home()), env=env, check=False)
         except subprocess.TimeoutExpired as e:
             self._finish(job_id, "error", error=f"timeout after {self.timeout_s}s")
+            obs.finish(error=f"timeout after {self.timeout_s}s")
             raise ClaudeJobError(f"{job}: timed out") from e
 
         try:
@@ -158,6 +166,7 @@ class ClaudeRunner:
             err = (proc.stderr or proc.stdout or "")[-2000:]
             status = "quota" if QUOTA_PATTERNS.search(err) else "error"
             self._finish(job_id, status, error=err)
+            obs.finish(error=f"{status}: {err[-300:]}")
             if status == "quota":
                 raise QuotaExceeded(err.strip()[:300])
             raise ClaudeJobError(f"{job}: claude exited {proc.returncode}: {err[:500]}")
@@ -175,16 +184,23 @@ class ClaudeRunner:
             or int((datetime.now(UTC) - started).total_seconds() * 1000),
             "session_id": out.get("session_id"),
         }
+        usage_details = {"input": usage.get("input_tokens"),
+                         "output": usage.get("output_tokens"),
+                         "cache_creation_input": usage.get("cache_creation_input_tokens"),
+                         "cache_read_input": usage.get("cache_read_input_tokens")}
         if out.get("is_error") or out.get("subtype", "success") != "success":
             reason = text or out.get("subtype") or "error"
             status = "quota" if QUOTA_PATTERNS.search(str(reason)) else "error"
             self._finish(job_id, status, error=str(reason)[:4000], result_text=text, **meta)
+            obs.finish(output=text, usage=usage_details, cost_usd=meta["cost_usd_equiv"],
+                       error=f"{status}: {str(reason)[:300]}")
             if status == "quota":
                 raise QuotaExceeded(str(reason)[:300])
             raise ClaudeJobError(f"{job}: {reason}"[:600])
 
         data = final_json(text)
         self._finish(job_id, "done", result_text=text, result_json=data, **meta)
+        obs.finish(output=text, usage=usage_details, cost_usd=meta["cost_usd_equiv"])
         return ClaudeResult(job_id, text, data, False, meta["num_turns"], meta["input_tokens"],
                             meta["output_tokens"], meta["duration_ms"])
 

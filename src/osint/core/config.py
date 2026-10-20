@@ -136,6 +136,17 @@ class ExtractionSettings(BaseModel):
     min_text_chars: int = 200         # shorter documents are not worth an LLM call
 
 
+class TracingSettings(BaseModel):
+    # Optional LLM tracing to Langfuse (uv sync --extra observability). See llm/tracing.py
+    # for why it is off and metadata-only by default.
+    enabled: bool = False
+    host: str = "http://127.0.0.1:3000"   # a self-hosted Langfuse
+    public_key: str | None = None         # .env: OSINT_TRACING__PUBLIC_KEY
+    secret_key: str | None = None         # .env: OSINT_TRACING__SECRET_KEY
+    capture_content: bool = False         # also send prompts and outputs
+    allow_remote: bool = False            # allow a non-loopback host
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="OSINT_",
@@ -156,6 +167,7 @@ class Settings(BaseSettings):
     media: MediaSettings = Field(default_factory=MediaSettings)
     analysis: AnalysisSettings = Field(default_factory=AnalysisSettings)
     extraction: ExtractionSettings = Field(default_factory=ExtractionSettings)
+    tracing: TracingSettings = Field(default_factory=TracingSettings)
     plugin_dirs: list[Path] = Field(default_factory=lambda: [Path("plugins_local")])
     ontology_files: list[Path] = Field(default_factory=lambda: [Path("config/ontology.yaml")])
 

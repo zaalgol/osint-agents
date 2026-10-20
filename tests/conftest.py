@@ -13,6 +13,16 @@ from osint.storage.raw_store import RawStore
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.fixture(autouse=True)
+def _no_tracing():
+    """Tests never send traces, even if tracing is enabled in the local .env/settings."""
+    from osint.llm import tracing
+
+    tracing.set_tracer(tracing.Tracer())
+    yield
+    tracing.set_tracer(tracing.Tracer())
+
+
 @pytest.fixture
 def raw_store(tmp_path: Path) -> RawStore:
     return RawStore(tmp_path / "data")

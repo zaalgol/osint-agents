@@ -1551,6 +1551,23 @@ def eval_history() -> None:
     console.print(t)
 
 
+@eval_app.command("report")
+def eval_report(
+    out: Annotated[Path | None, typer.Option(help="Where to write the Markdown report.")] = None,
+) -> None:
+    """Write the latest extraction scores per model as Markdown (evals/extraction/RESULTS.md)."""
+    from osint.core.config import project_home
+    from osint.evals.extraction import REPORT, gold_digest, latest_runs, load_gold, markdown_report
+
+    a = App()
+    runs = latest_runs(a, gold_digest())
+    path = out or project_home() / REPORT
+    path.write_text(markdown_report(runs, load_gold()), encoding="utf-8")
+    console.print(f"{len(runs)} model run(s) on the current gold set -> {path}")
+    if not runs:
+        console.print("[yellow]Run `osint eval extraction` first (once per model).[/]")
+
+
 @eval_app.command("reports")
 def eval_reports(investigation: Annotated[str | None, typer.Argument()] = None) -> None:
     """Citation metrics for reports: coverage, precision, unresolved, single-source."""

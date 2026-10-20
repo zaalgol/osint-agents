@@ -29,18 +29,53 @@ ONTO = Ontology.load([Path(__file__).resolve().parents[1] / "config/ontology.yam
 
 
 def test_gold_set_is_well_formed():
+    import re
+
     from osint.evals.extraction import load_gold
 
     gold = load_gold(Path(__file__).resolve().parents[1] / "evals/extraction/gold.jsonl")
-    assert len(gold) >= 8 and {g["lang"] for g in gold} >= {"en", "ar", "ru", "fr"}
+    assert len(gold) >= 50 and {g["lang"] for g in gold} >= {"en", "ar", "ru", "fr", "es", "he"}
+    assert len({g["id"] for g in gold}) == len(gold), "duplicate ids"
+    assert sum(not g["relevant"] for g in gold) >= 5, "need irrelevant documents"
     for g in gold:
+        assert g.get("tags"), g["id"]
+        if not g["relevant"]:
+            assert not (g["entities"] or g["relations"] or g["events"]), g["id"]
+        types = {}
         for e in g["entities"]:
             assert e["type"] in ONTO.entity_types
             assert any(n in g["text"] for n in [e["name"], *e.get("aliases", [])]), (g["id"], e)
+            types[e["name"]] = e["type"]
         for r in g["relations"]:
             assert r["type"] in ONTO.extractable_relations()
+            # endpoints are gold entities, and the relation is allowed between their types
+            assert r["src"] in types and r["dst"] in types, (g["id"], r)
+            ONTO.check_relation(r["type"], types[r["src"]], types[r["dst"]])
         for v in g["events"]:
             assert v["type"] in ONTO.event_types
+            assert v["time"] is None or re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?)?", v["time"]), (g["id"], v)
+
+
+def test_gold_annotations_score_perfectly_against_themselves():
+    """A prediction equal to the gold must score 1.0: catches names the matcher can't pair
+    with themselves and endpoints that don't resolve."""
+    from osint.evals.extraction import load_gold, score_document
+
+    for g in load_gold(Path(__file__).resolve().parents[1] / "evals/extraction/gold.jsonl"):
+        types = {e["name"]: e["type"] for e in g["entities"]}
+        pred = ExtractionResult(
+            relevant=g["relevant"],
+            entities=[ExtractedEntity(name=e["name"], type=e["type"], quote=e["name"])
+                      for e in g["entities"]],
+            relations=[ExtractedRelation(type=r["type"],
+                                         src=EntityRef(name=r["src"], type=types[r["src"]]),
+                                         dst=EntityRef(name=r["dst"], type=types[r["dst"]]),
+                                         quote=r["src"]) for r in g["relations"]],
+            events=[ExtractedEvent(type=v["type"], description="d", time=v["time"], quote="")
+                    for v in g["events"]])
+        s = score_document(g, pred, ONTO)
+        assert s.relevant_ok, g["id"]
+        assert (s.entities.f1, s.relations.f1, s.events.f1) == (1.0, 1.0, 1.0), g["id"]
 
 
 def test_score_document_rewards_correct_and_punishes_overreach():
@@ -77,6 +112,51 @@ def test_score_document_rewards_correct_and_punishes_overreach():
     # irrelevant text: judged relevant = wrong
     s3 = score_document(gold["irrelevant"], ExtractionResult(relevant=True), ONTO)
     assert not s3.relevant_ok
+
+
+def test_eval_report_uses_latest_run_per_model_on_current_gold(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    from osint.evals.extraction import (
+        PRF,
+        DocScore,
+        EvalRun,
+        gold_digest_of,
+        latest_runs,
+        load_gold,
+        markdown_report,
+    )
+
+    gold = load_gold(Path(__file__).resolve().parents[1] / "evals/extraction/gold.jsonl")
+    sha = gold_digest_of(gold)
+    evals = tmp_path / "evals"
+    evals.mkdir()
+
+    def write(model, created, gold_sha, ent_tp, denial_fp=0):
+        docs = []
+        for g in gold:
+            rel_fp = denial_fp if g["id"] == "denial" else 0
+            docs.append(DocScore(g["id"], entities=PRF(tp=ent_tp, fn=1), relations=PRF(fp=rel_fp),
+                                 relevant_ok=True))
+        run = EvalRun(model, "agent", created, docs, extractor="x@1", gold_sha256=gold_sha)
+        (evals / f"extraction-{model}-{created}.json").write_text(json.dumps(run.as_dict()))
+
+    write("big", "2026-10-01T00:00:00+00:00", sha, ent_tp=1)          # superseded
+    write("big", "2026-10-02T00:00:00+00:00", sha, ent_tp=3, denial_fp=2)
+    write("small", "2026-10-02T00:00:00+00:00", sha, ent_tp=1)
+    write("small", "2026-10-03T00:00:00+00:00", "older-gold", ent_tp=9)  # other gold set: ignored
+
+    runs = latest_runs(SimpleNamespace(settings=SimpleNamespace(data_path=tmp_path)), sha)
+    assert [(r["model"], r["created_at"][:10]) for r in runs] == [
+        ("big", "2026-10-02"), ("small", "2026-10-02")]
+
+    md = markdown_report(runs, gold)
+    assert f"Gold set version `{sha[:12]}`" in md
+    assert "| `big` | 2 |" in md              # two false relations on the denial document
+    assert "| `small` | 0 |" in md
+    assert "| Model | en | ar |" in md
+    assert "_No runs" in markdown_report([], gold)
 
 
 def test_multilingual_name_matching():

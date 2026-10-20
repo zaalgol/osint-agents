@@ -344,6 +344,52 @@ def test_claude_runner_failures_are_recorded(kb, monkeypatch, mode, exc, status)
         assert row.status == status
 
 
+@pytest.mark.parametrize("mode,level", [("ok", None), ("quota", "ERROR")])
+def test_claude_jobs_are_traced_as_one_generation(kb, monkeypatch, mode, level):
+    from osint.llm import tracing
+
+    class Handle:
+        def __init__(self, kw):
+            self.start, self.updates, self.ended = kw, [], 0
+
+        def update(self, **kw):
+            self.updates.append(kw)
+
+        def end(self):
+            self.ended += 1
+
+    class Client:
+        def __init__(self):
+            self.handles = []
+
+        def create_trace_id(self, seed):
+            return seed
+
+        def start_observation(self, **kw):
+            self.handles.append(Handle(kw))
+            return self.handles[-1]
+
+    client = Client()
+    tracing.set_tracer(tracing.LangfuseTracer(client))
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", mode)
+    from osint.llm.claude_cli import QuotaExceeded
+
+    try:
+        _runner(kb["app"]).run("ask", kb["inv"], f"PROMPT-{mode}", "SYSTEM", fingerprint=mode)
+    except QuotaExceeded:
+        assert mode == "quota"
+    (h,) = client.handles
+    assert h.start["name"] == "claude:ask" and h.start["metadata"]["investigation_id"] == kb["inv"]
+    assert h.start["trace_context"]["trace_id"].startswith("claude-job-")
+    assert "input" not in h.start and "output" not in h.updates[0]      # metadata only
+    assert h.updates[0].get("level") == level and h.ended == 1
+    if mode == "ok":
+        assert h.updates[0]["usage_details"] == {"input": 10, "output": 50,
+                                                 "cache_creation_input": 90,
+                                                 "cache_read_input": 5}
+        assert h.updates[0]["cost_details"] == {"total": 0.01}
+
+
 def test_analyst_plan_job_stores_plan(kb):
     from osint.analyst.jobs import Analyst
 

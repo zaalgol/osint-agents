@@ -15,6 +15,57 @@ An OSINT workbench for investigating threats, groups and networks from open sour
 You use it through a **web GUI** (recommended) or the **`osint` command line**. Both do
 the same things.
 
+## How it works
+
+```mermaid
+flowchart TB
+  subgraph local["Local machine: local models, no per-token cost"]
+    direction LR
+    C["Collect: web, Telegram, RSS, YouTube, paste, Wayback"] --> E["Evidence store: WARC, hashes, custody chain"]
+    E --> X["Extract: local Qwen3 via Ollama, schema-constrained JSON"]
+    X --> Q{"Quote found verbatim?"}
+    Q -- yes --> KB[("Knowledge base: PostgreSQL + pgvector, Neo4j")]
+    Q -- no --> R["Review queue"]
+  end
+  subgraph analysis["Analysis: headless Claude Code"]
+    direction LR
+    CL["Claude agents: plan, analyze, red-team, report"] --> G["Citation gate: LLM entailment judge"]
+    G --> OUT["Cited report + verifiable evidence bundle"]
+  end
+  local <-->|"MCP server: 22 tools, records and short quotes only"| analysis
+```
+
+**Design decisions**
+
+- **Split the work by cost and capability.** Local models do the bulk work (search,
+  extraction, OCR, entity matching) at no per-token cost. Claude does the analysis, and
+  sees only distilled records and short quotes, never raw pages.
+- **MCP is the agents' only interface.** Claude runs headless with its built-in tools
+  disabled, an allowlist of 22 MCP tools, a turn limit per job, and write tools that
+  reject any finding without evidence.
+- **No fact without a verified quote.** Extraction is schema-constrained, every quote is
+  checked verbatim against the source, and denied or speculative statements become cited
+  claims, not graph edges. Reports pass a citation gate before release.
+- **Evidence that holds up.** Captures are append-only (enforced by database triggers),
+  the custody log is hash-chained, and evidence is sealed with Ed25519-signed Merkle
+  manifests and RFC 3161 / OpenTimestamps timestamps.
+- **Durable on one workstation.** A PostgreSQL task queue (`SKIP LOCKED`, heartbeats)
+  makes every run resumable, and a model gate keeps one model in 16 GB of VRAM at a time.
+
+**Evaluation.** Extraction is scored against a gold set of 52 annotated documents in 9
+languages: precision, recall and F1 for entities, relations and events, the share of
+quotes found verbatim, relevance filtering, and false relations drawn from denials or
+speculation. Results per model: [evals/extraction/RESULTS.md](evals/extraction/RESULTS.md)
+(`osint eval extraction`, then `osint eval report`).
+
+**Observability.** Optional [Langfuse](https://langfuse.com) tracing of every local-model
+call and Claude job: tokens, latency, cost and errors, grouped per task. It is off by
+default, sends metadata only unless configured otherwise, and refuses a non-local server
+unless allowed (see `tracing` in `config/settings.yaml`).
+
+**Stack.** Python 3.12, MCP, Claude Code (headless), Ollama, Pydantic, SQLAlchemy,
+PostgreSQL + pgvector, Neo4j, Playwright, Starlette, React + TypeScript, Docker. 191 tests.
+
 > Developers: architecture and code notes are in [CLAUDE.md](CLAUDE.md).
 
 ---
@@ -373,6 +424,7 @@ Dismiss-only items can be cleared in bulk.
 | `osint eval health <inv>` | How often extractions are rejected. Many "quote not found" rejections mean the model is struggling; try accurate mode. |
 | `osint eval reports` | Citation coverage and precision of reports |
 | `osint eval extraction --model <tag>` | Scores a local model on the built-in multilingual test set (`evals/extraction/gold.jsonl`; add your own examples) |
+| `osint eval report` | Writes the latest score per model to `evals/extraction/RESULTS.md` |
 
 ## 9. Evidence: proof, sharing and safety
 
@@ -539,7 +591,7 @@ Prefix every command with `uv run python -m`. For example,
 | `osint snapshot` | Backup |
 | `osint graph-sync` | Rebuild the graph database from the main database |
 | `osint plugins` / `osint ontology` | List sources and enrichers, and entity types |
-| `osint eval extraction\|history\|health\|reports` | Quality metrics |
+| `osint eval extraction\|history\|health\|reports\|report` | Quality metrics; `report` writes `evals/extraction/RESULTS.md` |
 
 Every command has `--help`.
 

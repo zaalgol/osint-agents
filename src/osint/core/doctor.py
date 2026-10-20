@@ -106,9 +106,15 @@ def run_checks() -> list[tuple[str, bool, str]]:
         bl = App(settings).raw_store.blocklist
         return f"{len(bl)} blocked hash(es) in {bl.dir}"
 
+    def tracing() -> str:
+        from osint.llm.tracing import describe
+
+        return describe(settings.tracing)
+
     for name, fn in [("postgres", pg), ("neo4j", neo), ("searxng", searx), ("ollama", ollama),
                      ("claude cli", claude), ("gpu", gpu), ("plugins", plugins), ("vpn", vpn),
-                     ("tor", tor), ("searxng-tor", searx_tor), ("blocklists", blocklists)]:
+                     ("tor", tor), ("searxng-tor", searx_tor), ("blocklists", blocklists),
+                     ("tracing", tracing)]:
         check(name, fn)
 
     return results
