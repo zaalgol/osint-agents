@@ -557,3 +557,16 @@ Every command has `--help`.
 | A run started by Claude Code stopped by itself | Claude Code stops its background processes when memory is critically low. Start long runs and `osint ui` from your own terminal. |
 | GUI job shows "lost" | The GUI was restarted while it ran. Check `osint status <inv>`, and `osint resume` if needed. |
 | Review queue is huge | On the Review page, bulk-dismiss "quote not found" and "ontology" items. They can never become facts anyway. |
+
+## References (standards the design follows)
+
+- **Berkeley Protocol on Digital Open Source Investigations** (UN OHCHR and UC Berkeley
+  HRC, 2022): collection, preservation, verification, chain of custody.
+- **ISO 28500 (WARC):** web capture preservation (`warcio`).
+- **RFC 3161, Time-Stamp Protocol:** https://www.rfc-editor.org/rfc/rfc3161
+- **OpenTimestamps:** https://opentimestamps.org
+- **ICD 203, Analytic Standards** (US ODNI): estimative language and confidence.
+- **Admiralty / NATO system** (STANAG 2511 / AJP-2.1): reliability A–F, credibility 1–6.
+- **Analysis of Competing Hypotheses** (Heuer, *Psychology of Intelligence Analysis*):
+  the red-team job.
+- **STIX 2.1** (OASIS) and **FollowTheMoney** (OCCRP Aleph): export models.

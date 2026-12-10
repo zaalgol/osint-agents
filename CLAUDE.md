@@ -1,8 +1,7 @@
 # CLAUDE.md: code and architecture memory
 
 This file is for whoever changes the code (you, Claude). The user guide is
-[README.md](README.md). Keep this file current when the architecture changes. It
-replaces the old phase-by-phase `plan.md`.
+[README.md](README.md). Keep this file current when the architecture changes.
 
 ## What the system is
 
@@ -182,12 +181,6 @@ enrich (on demand): rdap, geocode, btc, sanctions → facts with captured proof
 
 ## Data model and invariants
 
-Tables (`storage/db.py`): investigation, task, run_log, source, artifact, capture,
-custody_log, manifest, timestamp_proof, document, entity, entity_alias, entity_merge,
-mention, relation, event, event_participant, claim, evidence_link, inference,
-inference_premise, corroboration, finding, finding_revision, investigation_ref,
-cross_link, report, review_item, claude_job, support_stats, schedule, citation_retraction.
-
 **Enforced in the DB** (migration `a1b2c3d4e5f6_integrity_triggers`):
 
 - **Append-only:** `artifact`, `capture`, `custody_log`, `evidence_link` and
@@ -332,35 +325,6 @@ Claude or Ollama.
 | `btc` | Bitcoin address activity |
 | `sanctions` | UN, OFAC, EU and UK lists |
 
-**List URLs** (all public, no token beyond the EU's fixed public one):
-
-| List | URL |
-|---|---|
-| OFAC | `sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV` |
-| EU | `webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw` |
-| UK | the FCDO CSV |
-
-**When a match becomes a fact.** It becomes a `designated_by` fact citing the verbatim
-list entry only when all of these hold:
-
-- the entity is an organization
-- the name is specific (not a single word)
-- the name matches the entry's primary name, or two of its names
-- the match isn't ambiguous across parties
-
-Otherwise it becomes a `sanctions_match` review item.
-
-**How parties are clustered** (`_parties`):
-
-- Entries are the same party if they share another key, or if the matched name is the
-  primary name on both.
-- The same party on several lists counts once.
-- Apostrophes are stripped from keys.
-- A match on a single alias goes to review.
-
-Accepting a review item records the right authority (`review/actions.py:
-LIST_AUTHORITIES`).
-
 ## Media
 
 - **`media/image.py`:**
@@ -390,17 +354,6 @@ claude -p --output-format json --model <per job> --mcp-config <osint server>
 - `QuotaExceeded` is raised when the usage limit is hit. Local collection keeps working.
 
 **Jobs** (`analyst/jobs.py: Analyst`), one prompt each in `prompts/`:
-
-| Job | Prompt |
-|---|---|
-| plan | `plan_investigation` |
-| analyze | `analyze_investigation` |
-| assess | `threat_assessment` |
-| red-team | `red_team` |
-| link | `link_investigations` |
-| report | `report` |
-| citation audit | `citation_audit` |
-| ask | `ask` |
 
 - Results are cached by a fingerprint of the knowledge state; `--fresh` bypasses it.
 - Usage is logged in `claude_job`.
@@ -466,56 +419,9 @@ the URL, capture time, SHA-256 and the Admiralty code.
   | enrichers | rdap, geocode, btc, sanctions |
   | exporters | stix, ftm, gexf |
 
-## Web GUI (`web/` + `src/osint/ui/`)
-
-**Frontend** (`web/`):
-
-- Stack: Vite, React 19, TypeScript, react-router, TanStack Query, and cytoscape with
-  fcose.
-- npm versions are pinned exactly, to releases at least 14 days old. The build output is
-  committed to `src/osint/ui/static`.
-- Code layout:
-  - `src/api.ts`: types and `get`/`post`/`upload`
-  - `components/`: `ui.tsx`, `SchemaForm`, `EvidenceList`, `Shell`
-  - `pages/`
-  - `tabs/`: one per investigation tab
-- `ToastProvider` must stay inside `BrowserRouter`, because toasts render `<Link>`.
-
-**Backend** (`ui/app.py`):
-
-- A Starlette JSON API under `/api/...`.
-- Every non-API path serves the SPA, with a per-server CSRF token injected into
-  `<meta name="csrf">`.
-- Writes require that token and a localhost `Origin`.
-- It binds to 127.0.0.1, with a strict CSP.
-- Captured pages are served inert.
-
-**Jobs** (`ui/jobs.py`). Long actions run as `python -m osint <args>` subprocesses.
-
-- Actions are a whitelist (`build_args`). Arguments are passed as a list, with no shell.
-- Logs and the index are in `data/ui-jobs/`.
-- One queue-processing job per investigation; Claude jobs don't block.
-- **Cancel:**
-  1. The GUI writes `<id>.stop`.
-  2. `__main__.py` watches `OSINT_STOP_FILE` and raises SIGINT, which pauses the job
-     like Ctrl+C.
-  3. After 90 s, `taskkill /T /F` kills the process tree. The venv launcher has a child
-     process, and Ctrl+Break can't reach processes without a console.
-- After a GUI restart, running jobs show as `lost`.
-
-**Adding a GUI action:**
-
-1. Add a case to `build_args` in `ui/jobs.py`.
-2. Add a button using `JobButton` or `useStartJob`.
-3. If it needs a new read endpoint, add it in `ui/app.py`, then rebuild.
-
 ## Config
 
 - `config/settings.yaml`, overridable from `.env` with `OSINT_<SECTION>__<KEY>`.
-- **Sections:** `data_dir`, `postgres`, `searxng` (`url`, `tor_url`), `concurrency`,
-  `evidence`, `network` (`proxy`, `vpn_proxy`, `vpn_fallback`, `vpn_doh`,
-  `browser_proxy`), `media`, `tor`, `collection`, `extraction`, `plugin_dirs`,
-  `ontology_files`.
 - `config/models.yaml` holds the local roles and the Claude job → model map.
 
 ## Conventions
@@ -545,13 +451,4 @@ the URL, capture time, SHA-256 and the Admiralty code.
 
 ## References (standards the design follows)
 
-- **Berkeley Protocol on Digital Open Source Investigations** (UN OHCHR and UC Berkeley
-  HRC, 2022): collection, preservation, verification, chain of custody.
-- **ISO 28500 (WARC):** web capture preservation (`warcio`).
-- **RFC 3161, Time-Stamp Protocol:** https://www.rfc-editor.org/rfc/rfc3161
-- **OpenTimestamps:** https://opentimestamps.org
-- **ICD 203, Analytic Standards** (US ODNI): estimative language and confidence.
-- **Admiralty / NATO system** (STANAG 2511 / AJP-2.1): reliability A–F, credibility 1–6.
-- **Analysis of Competing Hypotheses** (Heuer, *Psychology of Intelligence Analysis*):
-  the red-team job.
-- **STIX 2.1** (OASIS) and **FollowTheMoney** (OCCRP Aleph): export models.
+See the References section at the end of [README.md](README.md).
