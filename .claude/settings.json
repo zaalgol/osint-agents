@@ -12,6 +12,18 @@
             "statusMessage": "Checking for applied migrations"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env -u VIRTUAL_ENV python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/require_uv_sync_extras.py\"",
+            "shell": "bash",
+            "timeout": 10,
+            "statusMessage": "Checking uv sync extras"
+          }
+        ]
       }
     ]
   }
