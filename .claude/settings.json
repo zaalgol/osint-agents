@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env -u VIRTUAL_ENV python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect_applied_migrations.py\"",
+            "shell": "bash",
+            "timeout": 15,
+            "statusMessage": "Checking for applied migrations"
+          }
+        ]
+      }
+    ]
+  }
+}
