@@ -31,14 +31,16 @@ class FakeProc:
         return self.code
 
 
-def test_one_queue_worker_per_investigation(tmp_path, monkeypatch):
+def test_one_queue_worker_at_a_time(tmp_path, monkeypatch):
     monkeypatch.setattr(jobs_mod.subprocess, "Popen", FakeProc)
     jm = JobManager(tmp_path)
     first = jm.start("run", 5, {})
-    with pytest.raises(JobError, match="already processing"):
+    with pytest.raises(JobError, match="already processing this investigation's"):
         jm.start("resume", 5, {})
     assert jm.start("analyze", 5, {}).id == first.id + 1      # Claude jobs don't block
-    assert jm.start("run", 6, {}).queue_worker                 # other investigations do run
+    with pytest.raises(JobError, match="already processing investigation 5's"):
+        jm.start("run", 6, {})                                 # one GPU: other queues wait too
+    assert jm.start("analyze", 6, {}).status == "running"
     FakeProc.last.code = 0
     procs = list(jm._procs.values())
     for p in procs:
@@ -144,29 +146,36 @@ def test_cancel_uses_the_stop_file_the_cli_watches(tmp_path, monkeypatch):
 def test_gui_refuses_a_run_while_a_terminal_runner_holds_the_queue(tmp_path, monkeypatch):
     monkeypatch.setattr(jobs_mod.subprocess, "Popen", FakeProc)
     jm = JobManager(tmp_path)
-    jm.busy_check = lambda inv: "osint runner pid 77" if inv == 5 else None
+    jm.busy_check = lambda: "osint runner pid 77 (investigation 5)"
     with pytest.raises(JobError, match="pid 77"):
         jm.start("run", 5, {})
+    with pytest.raises(JobError, match="pid 77"):
+        jm.start("run", 6, {})                               # any investigation: one machine
     assert jm.start("analyze", 5, {}).status == "running"    # Claude jobs don't touch the queue
+    jm.busy_check = lambda: None
     assert jm.start("run", 6, {}).queue_worker
 
 
 @pytest.mark.integration
-def test_runner_lock_is_exclusive_and_visible(pg_settings):
+def test_runner_lock_is_machine_wide_and_visible(pg_settings):
     from osint.core.context import App
     from osint.orchestrator import queue
 
     a = App(pg_settings)
-    first, second = queue.RunnerLock(a.session_factory, 991), queue.RunnerLock(a.session_factory, 991)
+    first, same, other = (queue.RunnerLock(a.session_factory, i) for i in (991, 991, 992))
     assert first.acquire() is None
-    holder = second.acquire()
-    assert holder and "osint runner pid" in holder
+    holder = same.acquire()
+    assert holder and "osint runner pid" in holder and "investigation 991" in holder
+    assert other.acquire() == holder                          # another investigation waits too
     with a.session_factory() as s:
+        assert queue.active_runner(s) == holder
         assert queue.runner_holder(s, 991) == holder
-        assert queue.runner_holder(s, 992) is None
+        assert queue.runner_holder(s, 992) is None            # 992's own queue is idle
     first.release()
-    assert second.acquire() is None                           # free again after release
-    second.conn.invalidate()                                  # a dead process: Postgres drops it
-    second.conn = None
     with a.session_factory() as s:
-        assert queue.runner_holder(s, 991) is None
+        assert queue.active_runner(s) is None and queue.runner_holder(s, 991) is None
+    assert other.acquire() is None                            # free again after release
+    other.conn.invalidate()                                   # a dead process: Postgres drops it
+    other.conn = None
+    with a.session_factory() as s:
+        assert queue.active_runner(s) is None and queue.runner_holder(s, 992) is None

@@ -69,13 +69,13 @@ def create_app(app: App | None = None, jobs: JobManager | None = None) -> Starle
     csrf = secrets.token_urlsafe(32)
     jm = jobs or JobManager(a.settings.data_path)
 
-    def runner_of(inv_id: int) -> str | None:
+    def active_runner() -> str | None:
         from osint.orchestrator import queue
 
         with S() as s:
-            return queue.runner_holder(s, inv_id)
+            return queue.active_runner(s)
 
-    jm.busy_check = runner_of      # a run started in a terminal also holds the queue
+    jm.busy_check = active_runner  # a run started in a terminal also holds the machine
 
     def write_allowed(req: Request) -> bool:
         origin = req.headers.get("origin") or req.headers.get("referer") or ""

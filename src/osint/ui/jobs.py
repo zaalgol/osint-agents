@@ -6,8 +6,8 @@ GUI server down. Each job's output goes to data/ui-jobs/<id>.log; the index surv
 GUI restart.
 
 Only whitelisted actions are accepted, and arguments are passed as a list (no shell).
-At most one queue-processing job (run, resume, enrich, refresh, ...) runs per
-investigation, because two runners on the same queue would fight over memory.
+At most one queue-processing job (run, resume, enrich, refresh, ...) runs at a time,
+whichever the investigation, because two runners would fight over the GPU and RAM.
 Cancel creates the job's stop file; the CLI watches it and interrupts itself exactly
 like Ctrl+C (graceful pause, tasks released back to the queue). If it hasn't exited
 after a grace period, the whole process tree is killed.
@@ -159,8 +159,8 @@ class JobManager:
         self._lock = threading.Lock()
         self._procs: dict[int, subprocess.Popen] = {}
         self.jobs: dict[int, Job] = {}
-        # investigation id -> who else is processing its queue (e.g. a terminal run), or None
-        self.busy_check: Callable[[int], str | None] | None = None
+        # who else is processing a queue (e.g. a terminal run on any investigation), or None
+        self.busy_check: Callable[[], str | None] | None = None
         self._load()
 
     # ------------------------------------------------------------------ persistence
@@ -195,17 +195,20 @@ class JobManager:
         args, queue_worker, label = build_args(action, investigation_id, params or {})
         with self._lock:
             self._reap()
-            if queue_worker and investigation_id is not None:
-                busy = [j for j in self.jobs.values() if j.status == "running"
-                        and j.queue_worker and j.investigation_id == investigation_id]
+            if queue_worker:
+                busy = [j for j in self.jobs.values() if j.status == "running" and j.queue_worker]
                 if busy:
-                    raise JobError(f"job {busy[0].id} ({busy[0].label}) is already processing "
-                                   "this investigation's queue; wait for it or cancel it")
-                holder = self.busy_check(investigation_id) if self.busy_check else None
+                    b = busy[0]
+                    whose = ("this investigation's" if b.investigation_id == investigation_id
+                             else f"investigation {b.investigation_id}'s")
+                    raise JobError(f"job {b.id} ({b.label}) is already processing {whose} "
+                                   "queue, and only one runs at a time (they share the GPU "
+                                   "and RAM); wait for it or cancel it")
+                holder = self.busy_check() if self.busy_check else None
                 if holder:
-                    raise JobError(f"this investigation is already being processed by {holder} "
-                                   "(started outside the GUI, e.g. in a terminal); wait for it "
-                                   "or stop it there with Ctrl+C")
+                    raise JobError(f"a queue is already being processed by {holder} (started "
+                                   "outside the GUI, e.g. in a terminal), and only one runs at "
+                                   "a time; wait for it or stop it there with Ctrl+C")
             job = Job(id=max(self.jobs, default=0) + 1, action=action, label=label, args=args,
                       investigation_id=investigation_id, queue_worker=queue_worker)
             env = {**os.environ, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1", "TERM": "dumb",

@@ -8,6 +8,7 @@ received (the wire bytes and headers), which the WARC capture needs.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 import zlib
 from dataclasses import dataclass, field
@@ -24,6 +25,17 @@ LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 
 def is_loopback(host: str | None) -> bool:
     return bool(host) and (host in LOOPBACK_HOSTS or host.startswith("127."))
+
+
+# An ASCII hostname ending in a TLD, immediately followed by a non-ASCII character.
+_HOST_GLUED_TO_PATH = re.compile(
+    r"^(https?://[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?::\d+)?)(?=[^\x00-\x7f])")
+
+
+def repair_url(url: str) -> str:
+    """Insert the slash some feeds drop between the host and a non-ASCII path
+    (``http://site.comأخبار/...``). Without it the whole path is read as the hostname."""
+    return _HOST_GLUED_TO_PATH.sub(r"\1/", url.strip())
 
 
 class FetchError(RuntimeError):

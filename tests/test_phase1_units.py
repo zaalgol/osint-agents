@@ -214,6 +214,33 @@ def test_fetcher_records_redirects_and_decodes_gzip():
     assert resp.http_headers.get_statuscode() == "200"
 
 
+def test_warc_request_line_percent_encodes_a_non_ascii_path():
+    """A raw Arabic slug (no redirect, so the URL is kept as found) must still archive."""
+    url = "https://site.example/articles/1604983-الطيبي-يطرد?x=1"
+
+    async def go():
+        handler = lambda req: httpx.Response(200, content=b"<html>ok</html>")
+        async with Fetcher(_settings(), transport=httpx.MockTransport(handler)) as f:
+            return await f.fetch(url)
+
+    r = asyncio.run(go())
+    records = list(ArchiveIterator(io.BytesIO(build_warc(r))))
+    req = records[2]
+    line = req.http_headers.to_ascii_bytes().split(b"\r\n", 1)[0].decode("ascii")
+    assert line.startswith("GET /articles/1604983-%D8%A7%D9%84%D8%B7%D9%8A%D8%A8%D9%8A-")
+    assert line.endswith("?x=1 HTTP/1.1")
+
+
+def test_repair_url_inserts_the_slash_a_feed_dropped():
+    from osint.net.http import repair_url
+
+    assert repair_url("http://www.arab48.comأخبار/2026/11/18/خبر") == \
+        "http://www.arab48.com/أخبار/2026/11/18/خبر"
+    # untouched: a normal URL, and an internationalized hostname
+    assert repair_url("https://site.example/أخبار") == "https://site.example/أخبار"
+    assert repair_url("https://www.مثال.com/a") == "https://www.مثال.com/a"
+
+
 def test_fetcher_enforces_max_bytes():
     def handler(req):
         return httpx.Response(200, stream=Streamed(b"x" * 2000))

@@ -55,8 +55,11 @@ flowchart TB
 **Evaluation.** Extraction is scored against a gold set of 52 annotated documents in 9
 languages: precision, recall and F1 for entities, relations and events, the share of
 quotes found verbatim, relevance filtering, and false relations drawn from denials or
-speculation. Results per model: [evals/extraction/RESULTS.md](evals/extraction/RESULTS.md)
-(`osint eval extraction`, then `osint eval report`).
+speculation. The 27B model reaches entity F1 0.95, relation F1 0.82 and event F1 0.85,
+with every quote found verbatim and every off-topic document rejected; the 14B model is
+about 6x faster, at relation F1 0.55. Full results:
+[evals/extraction/RESULTS.md](evals/extraction/RESULTS.md) (`osint eval extraction`, then
+`osint eval report`).
 
 **Observability.** Optional [Langfuse](https://langfuse.com) tracing of every local-model
 call and Claude job: tokens, latency, cost and errors, grouped per task. It is off by

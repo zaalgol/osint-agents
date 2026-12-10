@@ -169,8 +169,13 @@ enrich (on demand): rdap, geocode, btc, sanctions → facts with captured proof
     - **Model gate:** `LocalLLM._enter` lets only one chat model's calls run. On a
       switch it unloads the previous model (`keep_alive: 0`) and admits everyone already
       waiting for the new model. Turn it off with `local.exclusive: false` in
-      `models.yaml`. The gate works per process, so a separate `reextract` running in
-      parallel isn't covered.
+      `models.yaml`. The gate works per process; the machine-wide runner lock (below)
+      keeps a second process from running next to it.
+  - **One runner per machine.** `queue.RunnerLock` (taken in `cli._run`) holds a
+    machine-wide Postgres advisory lock, so a second `run`, `resume`, `reextract`, etc.
+    refuses to start while any investigation is being processed, in a terminal, the GUI
+    or the daemon. A second per-investigation lock only records which queue is busy
+    (`runner_holder`). Both are dropped when the process dies. Claude jobs don't take it.
   - Workers stop claiming when free RAM < `concurrency.min_free_ram_gb`.
   - `llama-server` leaks system RAM on long runs (~0.8 GB/min on Ollama 0.40.2), and
     unloading models through the API doesn't free it: 0.40 keeps one runner process
@@ -533,7 +538,8 @@ the URL, capture time, SHA-256 and the Admiralty code.
 
 - Actions are a whitelist (`build_args`). Arguments are passed as a list, with no shell.
 - Logs and the index are in `data/ui-jobs/`.
-- One queue-processing job per investigation; Claude jobs don't block.
+- One queue-processing job at a time, whichever the investigation (the machine-wide
+  runner lock; a terminal run counts too); Claude jobs don't block.
 - **Cancel:**
   1. The GUI writes `<id>.stop`.
   2. `__main__.py` watches `OSINT_STOP_FILE` and raises SIGINT, which pauses the job

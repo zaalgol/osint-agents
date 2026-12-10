@@ -11,6 +11,7 @@ from osint.core.context import PluginContext
 from osint.core.models import CapturedItem
 from osint.core.plugins import Collector
 from osint.evidence.capture import capture_url
+from osint.net.http import repair_url
 
 
 class WebParams(BaseModel):
@@ -29,7 +30,12 @@ class WebCollector(Collector):
 
     async def collect(self, params: WebParams, ctx: PluginContext) -> AsyncIterator[CapturedItem]:
         for i in range(self._done, len(params.urls)):
-            item = await capture_url(ctx, params.urls[i], self.ident, screenshot=params.screenshot)
+            # repaired here as well as in the feed collector, so already-queued tasks and
+            # links from any other source (search results, follow-ups) are covered
+            url = repair_url(params.urls[i])
+            item = await capture_url(ctx, url, self.ident, screenshot=params.screenshot)
+            if url != params.urls[i]:
+                item.meta.extra["url_as_found"] = params.urls[i]
             if params.found_via:
                 item.meta.extra["found_via"] = params.found_via
             yield item

@@ -154,18 +154,25 @@ def has_open_work(session: Session, investigation_id: int) -> bool:
         Task.investigation_id == investigation_id, Task.status.in_(["pending", "running"]))))
 
 
-# ---------------------------------------------------------------------- one runner per queue
+# ---------------------------------------------------------------------- one runner per machine
 
 RUNNER_LOCK = 4242                    # advisory-lock class id; the object id is the investigation
+MACHINE = 0                           # object id of the machine-wide lock (investigation ids start at 1)
 
 
 class RunnerLock:
-    """At most one runner per investigation, across processes (CLI, GUI jobs, daemon).
+    """At most one runner at a time, for any investigation, across processes (CLI, GUI
+    jobs, daemon).
 
-    A session-level Postgres advisory lock on a dedicated connection. Postgres drops it
-    when the connection closes, so a crashed or killed runner never blocks the queue.
-    Two runners would double GPU and RAM use, and `resume` reclaims running tasks,
-    which would steal the other runner's work.
+    Runners share one GPU and the system RAM, but each process has its own model gate
+    and its own Ollama recycler: two of them load the 14B and 27B models together, and
+    one's recycle kills the other's in-flight calls. On the same investigation, `resume`
+    would also reclaim the other runner's tasks.
+
+    Two session-level Postgres advisory locks on a dedicated connection: the machine-wide
+    one excludes, the per-investigation one only shows which queue is being processed
+    (`runner_holder`). Postgres drops both when the connection closes, so a crashed or
+    killed runner never blocks anything.
     """
 
     def __init__(self, session_factory, investigation_id: int) -> None:
@@ -177,24 +184,31 @@ class RunnerLock:
         """None if we hold the lock now; otherwise who holds it."""
         conn = self.engine.connect()
         conn.execute(text("SELECT set_config('application_name', :n, false)"),
-                     {"n": f"osint runner pid {os.getpid()}"})
+                     {"n": f"osint runner pid {os.getpid()} (investigation {self.inv_id})"})
         got = conn.scalar(text("SELECT pg_try_advisory_lock(:c, :i)"),
-                          {"c": RUNNER_LOCK, "i": self.inv_id})
-        conn.commit()                 # the lock is session-level: it outlives the transaction
+                          {"c": RUNNER_LOCK, "i": MACHINE})
+        if got:
+            conn.execute(text("SELECT pg_advisory_lock(:c, :i)"),
+                         {"c": RUNNER_LOCK, "i": self.inv_id})
+        conn.commit()                 # the locks are session-level: they outlive the transaction
         if got:
             self.conn = conn
             return None
-        holder = runner_holder(conn, self.inv_id) or "another process"
+        holder = active_runner(conn) or "another process"
         conn.close()
         return holder
 
     def release(self) -> None:
         if self.conn is not None:
-            self.conn.execute(text("SELECT pg_advisory_unlock(:c, :i)"),
-                              {"c": RUNNER_LOCK, "i": self.inv_id})
+            self.conn.execute(text("SELECT pg_advisory_unlock_all()"))
             self.conn.commit()
             self.conn.close()
             self.conn = None
+
+
+def active_runner(session_or_conn) -> str | None:
+    """Who is processing a queue right now, whichever investigation (None if nobody)."""
+    return runner_holder(session_or_conn, MACHINE)
 
 
 def runner_holder(session_or_conn, investigation_id: int) -> str | None:

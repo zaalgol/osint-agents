@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
+import types
 
 import httpx
 import pytest
@@ -75,7 +77,9 @@ def test_loopback_detection():
     assert not is_loopback("http://10.0.0.5:3000")
 
 
-def test_tracing_stays_off_unless_enabled_local_and_keyed():
+def test_tracing_stays_off_unless_enabled_local_and_keyed(monkeypatch):
+    # the optional SDK may not be installed; this test is about the config rules only
+    monkeypatch.setitem(sys.modules, "langfuse", types.ModuleType("langfuse"))
     assert not build_tracer(TracingSettings()).enabled                      # default: off
     remote = TracingSettings(enabled=True, host="https://cloud.langfuse.com",
                              public_key="pk", secret_key="sk")

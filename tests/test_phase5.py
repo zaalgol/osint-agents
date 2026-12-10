@@ -140,7 +140,8 @@ def test_eval_report_uses_latest_run_per_model_on_current_gold(tmp_path):
             docs.append(DocScore(g["id"], entities=PRF(tp=ent_tp, fn=1), relations=PRF(fp=rel_fp),
                                  relevant_ok=True))
         run = EvalRun(model, "agent", created, docs, extractor="x@1", gold_sha256=gold_sha)
-        (evals / f"extraction-{model}-{created}.json").write_text(json.dumps(run.as_dict()))
+        safe = created.replace(":", "")                 # ':' is not allowed in Windows names
+        (evals / f"extraction-{model}-{safe}.json").write_text(json.dumps(run.as_dict()))
 
     write("big", "2026-10-01T00:00:00+00:00", sha, ent_tp=1)          # superseded
     write("big", "2026-10-02T00:00:00+00:00", sha, ent_tp=3, denial_fp=2)

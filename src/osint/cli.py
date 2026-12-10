@@ -352,9 +352,10 @@ def _run(ref: str, force_reclaim: bool = False, retry_failed: bool = False,
         inv_id = _find_investigation(s, ref).id
     lock = queue.RunnerLock(a.session_factory, inv_id)
     if (holder := lock.acquire()) is not None:      # before reclaiming its running tasks
-        console.print(f"[red]investigation {inv_id} is already being processed[/] by {holder}. "
-                      "Wait for it to finish, or stop it (Ctrl+C in its window, or Cancel in "
-                      "the GUI's Jobs page).")
+        console.print(f"[red]a queue is already being processed[/] by {holder}. Only one "
+                      "investigation runs at a time (they share the GPU and RAM). Wait for it "
+                      "to finish, or stop it (Ctrl+C in its window, or Cancel in the GUI's "
+                      "Jobs page).")
         raise typer.Exit(1)
     with a.session_factory() as s, s.begin():
         inv = _find_investigation(s, ref)
@@ -1512,6 +1513,10 @@ app.add_typer(eval_app, name="eval")
 def eval_extraction(
     role: Annotated[str, typer.Option(help="Model role from models.yaml.")] = "agent",
     model: Annotated[str | None, typer.Option(help="Override the model (any Ollama tag).")] = None,
+    backend: Annotated[str | None, typer.Option(
+        help="Override models.yaml's backend: ollama | openai (vLLM, llama.cpp).")] = None,
+    base_url: Annotated[str | None, typer.Option(
+        help="Override the server URL, e.g. http://127.0.0.1:8000/v1 for vLLM.")] = None,
 ) -> None:
     """Score a local model against the hand-annotated gold set (P/R/F1, quote accuracy)."""
     import asyncio
@@ -1519,7 +1524,7 @@ def eval_extraction(
     from osint.evals.extraction import run_extraction_eval, save
 
     a = App()
-    run = asyncio.run(run_extraction_eval(a, role, model))
+    run = asyncio.run(run_extraction_eval(a, role, model, backend=backend, base_url=base_url))
     t = Table("doc", "entities P/R", "relations P/R", "events P/R", "quotes ok", "relevance", "s")
     for d in run.docs:
         t.add_row(d.id, f"{d.entities.p:.2f}/{d.entities.r:.2f}",

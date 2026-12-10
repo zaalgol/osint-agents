@@ -94,6 +94,11 @@ class ClaudeRunner:
             "OSINT_MAX_REQUESTS": str(max_requests),
             "PYTHONIOENCODING": "utf-8",
         }
+        # The server must import the same code as this process. When that depends on
+        # PYTHONPATH (running the base interpreter because the venv launcher is blocked),
+        # pass it on explicitly: the CLI doesn't promise to hand its own environment down.
+        if os.environ.get("PYTHONPATH"):
+            env["PYTHONPATH"] = os.environ["PYTHONPATH"]
         cfg = {"mcpServers": {"osint": {"command": sys.executable,
                                         "args": ["-m", "osint.mcp_server"], "env": env}}}
         path = self.app.settings.data_path / "mcp" / f"job-{job_id}.json"

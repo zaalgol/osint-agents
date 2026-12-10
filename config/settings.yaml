@@ -68,8 +68,8 @@ collection:
 
 extraction:
   extractors: [llm]               # add gliner after: uv sync --extra ner
-  # agent = qwen3-abliterated 14B: ~8 s/doc, relations F1 0.50 (8-doc gold set, 2026-10-10)
-  # agent_heavy = qwen3.6 27B:   ~49 s/doc, relations F1 0.86; better for final/important runs
+  # agent = qwen3-abliterated 14B: ~5 s/doc, relations F1 0.55 (52-doc gold set, 2026-10-20)
+  # agent_heavy = qwen3.6 27B:   ~31 s/doc, relations F1 0.82; better for final/important runs
   llm_role: agent
   chunk_chars: 7000
   chunk_overlap: 400

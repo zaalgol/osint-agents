@@ -203,12 +203,17 @@ class EvalRun:
 
 
 async def run_extraction_eval(app, role: str = "agent", model: str | None = None,
-                              gold_path: Path | None = None) -> EvalRun:
+                              gold_path: Path | None = None, backend: str | None = None,
+                              base_url: str | None = None) -> EvalRun:
     from osint.core.config import get_models_config
     from osint.llm.local import LocalLLM
     from osint.plugins.extractors.llm import LLMExtractor
 
     cfg = get_models_config().local.model_copy(deep=True)
+    if backend:
+        cfg.backend = backend
+    if base_url:
+        cfg.base_url = base_url
     if model:
         cfg.roles[role] = cfg.roles[role].model_copy(update={"model": model})
     llm = LocalLLM(cfg, slots=1)

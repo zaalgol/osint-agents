@@ -310,6 +310,7 @@ class LocalLLM:
             "model": r.model,
             "messages": [openai_message(m) for m in messages],
             "temperature": r.temperature if r.temperature is not None else 0.2,
+            **({"max_tokens": r.max_output_tokens} if r.max_output_tokens else {}),
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()},

@@ -8,7 +8,9 @@ tools (pywb, replayweb.page) can replay it.
 from __future__ import annotations
 
 import io
+from urllib.parse import quote
 
+import httpx
 from warcio.statusandheaders import StatusAndHeaders
 from warcio.warcwriter import WARCWriter
 
@@ -32,8 +34,13 @@ def build_warc(result: FetchResult) -> bytes:
     writer.write_record(info)
 
     target = result.final_url
-    path = target.split("://", 1)[-1]
-    path = path[path.find("/"):] if "/" in path else "/"
+    # The request line is ASCII on the wire: a raw non-ASCII path (Arabic slugs are common)
+    # must be percent-encoded the way the HTTP client sent it, or warcio can't write it.
+    try:
+        path = httpx.URL(target).raw_path.decode("ascii") or "/"
+    except httpx.InvalidURL:
+        path = target.split("://", 1)[-1]
+        path = quote(path[path.find("/"):] if "/" in path else "/", safe="/%?&=:;,+@!$'()*~#[]")
     req_headers = StatusAndHeaders(f"GET {path} HTTP/1.1", result.request_headers,
                                    is_http_request=True)
     req = writer.create_warc_record(target, "request", http_headers=req_headers,

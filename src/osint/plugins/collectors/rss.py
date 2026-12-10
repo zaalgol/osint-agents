@@ -16,6 +16,7 @@ from osint.core.context import PluginContext
 from osint.core.models import CapturedItem, FollowUp
 from osint.core.plugins import Collector
 from osint.evidence.capture import capture_url
+from osint.net.http import repair_url
 
 MAX_SEEN = 5000
 
@@ -59,7 +60,7 @@ class RssCollector(Collector):
                 # follow-up then covers exactly the entries that were really scheduled.
                 self._seen.append(key)
                 if params.fetch_entries:
-                    yield FollowUp(plugin="web", params={"urls": [link],
+                    yield FollowUp(plugin="web", params={"urls": [repair_url(link)],
                                                          "found_via": f"rss:{feed_url}"},
                                    priority=110)
             self._feed_pos = i + 1
