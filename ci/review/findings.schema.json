@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "findings": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule": {"type": "integer", "enum": [1, 2, 3]},
+          "file": {"type": "string"},
+          "line": {"type": "integer", "minimum": 1},
+          "evidence": {"type": "string"},
+          "why": {"type": "string"}
+        },
+        "required": ["rule", "file", "line", "evidence", "why"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["findings"],
+  "additionalProperties": false
+}

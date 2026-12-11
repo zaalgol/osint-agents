@@ -1,0 +1,271 @@
+{
+  "mode": "review",
+  "ok": true,
+  "error": null,
+  "touches_plugins": true,
+  "rule1_delegations": 1,
+  "base": "main",
+  "head": "review-fixture/clean",
+  "shas": {
+    "main": "336d70b2cca99d9548d22342aaf8bcc7b9793177",
+    "review-fixture/clean": "8ff199102dbd72190fb1edce8a16fd7ce8f0a1ba"
+  },
+  "review": "No findings",
+  "findings": [],
+  "evidence_on_cited_line": [],
+  "result_text": "{\"findings\":[]}",
+  "duration_ms": 6994,
+  "duration_api_ms": 6555,
+  "wall_ms": 7752,
+  "num_turns": 5,
+  "usage": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 11105,
+    "cache_read_input_tokens": 48773,
+    "output_tokens": 426,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 11105,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 53,
+        "cache_read_input_tokens": 19448,
+        "cache_creation_input_tokens": 1721,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1721
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "model_usage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 10,
+      "outputTokens": 518,
+      "cacheReadInputTokens": 68828,
+      "cacheCreationInputTokens": 20713,
+      "webSearchRequests": 0,
+      "costUSD": 0.08052280000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 0,
+      "cacheCreationEphemeral5mInputTokens": 9608,
+      "cacheCreationEphemeral1hInputTokens": 11105,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "total_cost_usd": 0.08052280000000002,
+  "permission_denials": [],
+  "subagent_stats": {
+    "spawned": 1,
+    "requested": {
+      "background": 0,
+      "foreground": 1,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plugin-boundary-reviewer": 1
+    }
+  },
+  "subagents": [
+    {
+      "meta": {
+        "agentType": "plugin-boundary-reviewer",
+        "isBuiltIn": false,
+        "description": "Rule 1 plugin review",
+        "toolUseId": "toolu_015D4TxVmGWdmRcaSwzbFTB4",
+        "spawnDepth": 1,
+        "requestShape": "foreground",
+        "requestNonInteractive": true,
+        "model": "claude-sonnet-5-5",
+        "modelNotNamed": true,
+        "pickedEffortModel": "claude-sonnet-5-5",
+        "finished": true
+      },
+      "transcript": "C:\\Users\\PC\\.claude\\projects\\C--code-osint-agents\\a78cf83a-865f-4ac1-97ce-b7307f99da59\\subagents\\agent-ab26c7bd1f8e22442.jsonl",
+      "tool_calls": [
+        {
+          "tool": "Bash",
+          "input": "git diff main...review-fixture/clean -- src/osint/plugins plugins_local"
+        }
+      ]
+    }
+  ],
+  "session_id": "a78cf83a-865f-4ac1-97ce-b7307f99da59",
+  "exit_code": 0,
+  "command": [
+    "C:\\Users\\PC\\.local\\bin\\claude.EXE",
+    "-p",
+    "Review the diff from base ref main to head ref review-fixture/clean.",
+    "--append-system-prompt-file",
+    "C:\\code\\osint-agents\\ci\\review\\review_prompt.md",
+    "--json-schema",
+    "{\"type\": \"object\", \"properties\": {\"findings\": {\"type\": \"array\", \"maxItems\": 3, \"items\": {\"type\": \"object\", \"properties\": {\"rule\": {\"type\": \"integer\", \"enum\": [1, 2, 3]}, \"file\": {\"type\": \"string\"}, \"line\": {\"type\": \"integer\", \"minimum\": 1}, \"evidence\": {\"type\": \"string\"}, \"why\": {\"type\": \"string\"}}, \"required\": [\"rule\", \"file\", \"line\", \"evidence\", \"why\"], \"additionalProperties\": false}}}, \"required\": [\"findings\"], \"additionalProperties\": false}",
+    "--output-format",
+    "json",
+    "--model",
+    "sonnet",
+    "--permission-mode",
+    "dontAsk",
+    "--setting-sources",
+    "project",
+    "--strict-mcp-config",
+    "--max-turns",
+    "40",
+    "--tools",
+    "Read,Grep,Glob,Bash,Agent",
+    "--allowedTools",
+    "Read",
+    "Grep",
+    "Glob",
+    "Bash(git diff *)",
+    "Bash(git log *)",
+    "Bash(git show *)",
+    "Agent(plugin-boundary-reviewer)",
+    "--disallowedTools",
+    "Bash(*--output*)",
+    "mcp__*"
+  ],
+  "billing_vars_in_child_env": [],
+  "claude_version": "2.1.345 (Claude Code)",
+  "started_at": "2026-12-11T11:47:27+00:00",
+  "stderr": "",
+  "raw": {
+    "duration_api_ms": 6555,
+    "stop_reason": "tool_use",
+    "session_id": "a78cf83a-865f-4ac1-97ce-b7307f99da59",
+    "total_cost_usd": 0.08052280000000002,
+    "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 11105,
+      "cache_read_input_tokens": 48773,
+      "output_tokens": 426,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 11105,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 53,
+          "cache_read_input_tokens": 19448,
+          "cache_creation_input_tokens": 1721,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 1721
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 10,
+        "outputTokens": 518,
+        "cacheReadInputTokens": 68828,
+        "cacheCreationInputTokens": 20713,
+        "webSearchRequests": 0,
+        "costUSD": 0.08052280000000002,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 9608,
+        "cacheCreationEphemeral1hInputTokens": 11105,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+      "spawned": 1,
+      "requested": {
+        "background": 0,
+        "foreground": 1,
+        "unset": 0
+      },
+      "started_in_background": 0,
+      "max_depth": 1,
+      "spawned_by_subagents": 0,
+      "completed": 1,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "user": 0,
+        "system": 0
+      },
+      "refused": {
+        "depth_limit": 0,
+        "concurrency_limit": 0,
+        "budget": 0
+      },
+      "by_type": {
+        "plugin-boundary-reviewer": 1
+      }
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 5,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "{\"findings\":[]}",
+    "structured_output": {
+      "findings": []
+    },
+    "ttft_ms": 1491,
+    "type": "result",
+    "duration_ms": 6994,
+    "uuid": "7a35c58f-e275-4a11-b1e4-aa0908047268",
+    "ttft_stream_ms": 1081,
+    "time_to_request_ms": 235,
+    "first_content_frame_ms": 1081,
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "credential_expires_at": "2027-01-04T07:53:33.365Z"
+  }
+}

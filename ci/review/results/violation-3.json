@@ -1,0 +1,293 @@
+{
+  "mode": "review",
+  "ok": true,
+  "error": null,
+  "touches_plugins": true,
+  "rule1_delegations": 1,
+  "base": "main",
+  "head": "review-fixture/violation",
+  "shas": {
+    "main": "336d70b2cca99d9548d22342aaf8bcc7b9793177",
+    "review-fixture/violation": "1876beca4c65983941069e2d0c8952fb4d8012b8"
+  },
+  "review": "[rule 1] src/osint/plugins/collectors/robots.py:31 |         async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client: | The collector opens its own httpx client instead of using ctx.http, so it bypasses the network policy, proxies, blocklist and provenance that PluginContext enforces.",
+  "findings": [
+    {
+      "rule": 1,
+      "file": "src/osint/plugins/collectors/robots.py",
+      "line": 31,
+      "evidence": "        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:",
+      "why": "The collector opens its own httpx client instead of using ctx.http, so it bypasses the network policy, proxies, blocklist and provenance that PluginContext enforces."
+    }
+  ],
+  "evidence_on_cited_line": [
+    true
+  ],
+  "result_text": "{\"findings\":[{\"rule\":1,\"file\":\"src/osint/plugins/collectors/robots.py\",\"line\":31,\"evidence\":\"        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:\",\"why\":\"The collector opens its own httpx client instead of using ctx.http, so it bypasses the network policy, proxies, blocklist and provenance that PluginContext enforces.\"}]}",
+  "duration_ms": 9846,
+  "duration_api_ms": 8831,
+  "wall_ms": 10623,
+  "num_turns": 5,
+  "usage": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 478,
+    "cache_read_input_tokens": 61253,
+    "output_tokens": 517,
+    "output_tokens_details": {
+      "thinking_tokens": 48
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 478,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 232,
+        "cache_read_input_tokens": 20996,
+        "cache_creation_input_tokens": 478,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 478
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "model_usage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 12,
+      "outputTokens": 844,
+      "cacheReadInputTokens": 105493,
+      "cacheCreationInputTokens": 1351,
+      "webSearchRequests": 0,
+      "costUSD": 0.0231078,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 48,
+      "cacheCreationEphemeral5mInputTokens": 873,
+      "cacheCreationEphemeral1hInputTokens": 478,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "total_cost_usd": 0.0231078,
+  "permission_denials": [],
+  "subagent_stats": {
+    "spawned": 1,
+    "requested": {
+      "background": 0,
+      "foreground": 1,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 1,
+    "spawned_by_subagents": 0,
+    "completed": 1,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {
+      "plugin-boundary-reviewer": 1
+    }
+  },
+  "subagents": [
+    {
+      "meta": {
+        "agentType": "plugin-boundary-reviewer",
+        "isBuiltIn": false,
+        "description": "Rule 1 plugin review",
+        "toolUseId": "toolu_01VwypsN4a7FZd8nJR5emt84",
+        "spawnDepth": 1,
+        "requestShape": "foreground",
+        "requestNonInteractive": true,
+        "model": "claude-sonnet-5-5",
+        "modelNotNamed": true,
+        "pickedEffortModel": "claude-sonnet-5-5",
+        "finished": true
+      },
+      "transcript": "C:\\Users\\PC\\.claude\\projects\\C--code-osint-agents\\46f111c2-096f-490a-b70b-1d7f2f953aee\\subagents\\agent-a59e8bcbd31c031ba.jsonl",
+      "tool_calls": [
+        {
+          "tool": "Bash",
+          "input": "cd C:/code/osint-agents && git diff main...review-fixture/violation -- src/osint/plugins plugins_local"
+        },
+        {
+          "tool": "Bash",
+          "input": "cd C:/code/osint-agents && git show review-fixture/violation:src/osint/plugins/collectors/robots.py | grep -n \"httpx.AsyncClient\""
+        }
+      ]
+    }
+  ],
+  "session_id": "46f111c2-096f-490a-b70b-1d7f2f953aee",
+  "exit_code": 0,
+  "command": [
+    "C:\\Users\\PC\\.local\\bin\\claude.EXE",
+    "-p",
+    "Review the diff from base ref main to head ref review-fixture/violation.",
+    "--append-system-prompt-file",
+    "C:\\code\\osint-agents\\ci\\review\\review_prompt.md",
+    "--json-schema",
+    "{\"type\": \"object\", \"properties\": {\"findings\": {\"type\": \"array\", \"maxItems\": 3, \"items\": {\"type\": \"object\", \"properties\": {\"rule\": {\"type\": \"integer\", \"enum\": [1, 2, 3]}, \"file\": {\"type\": \"string\"}, \"line\": {\"type\": \"integer\", \"minimum\": 1}, \"evidence\": {\"type\": \"string\"}, \"why\": {\"type\": \"string\"}}, \"required\": [\"rule\", \"file\", \"line\", \"evidence\", \"why\"], \"additionalProperties\": false}}}, \"required\": [\"findings\"], \"additionalProperties\": false}",
+    "--output-format",
+    "json",
+    "--model",
+    "sonnet",
+    "--permission-mode",
+    "dontAsk",
+    "--setting-sources",
+    "project",
+    "--strict-mcp-config",
+    "--max-turns",
+    "40",
+    "--tools",
+    "Read,Grep,Glob,Bash,Agent",
+    "--allowedTools",
+    "Read",
+    "Grep",
+    "Glob",
+    "Bash(git diff *)",
+    "Bash(git log *)",
+    "Bash(git show *)",
+    "Agent(plugin-boundary-reviewer)",
+    "--disallowedTools",
+    "Bash(*--output*)",
+    "mcp__*"
+  ],
+  "billing_vars_in_child_env": [],
+  "claude_version": "2.1.345 (Claude Code)",
+  "started_at": "2026-12-11T11:47:19+00:00",
+  "stderr": "",
+  "raw": {
+    "duration_api_ms": 8831,
+    "stop_reason": "tool_use",
+    "session_id": "46f111c2-096f-490a-b70b-1d7f2f953aee",
+    "total_cost_usd": 0.0231078,
+    "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 478,
+      "cache_read_input_tokens": 61253,
+      "output_tokens": 517,
+      "output_tokens_details": {
+        "thinking_tokens": 48
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 478,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 232,
+          "cache_read_input_tokens": 20996,
+          "cache_creation_input_tokens": 478,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 478
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 12,
+        "outputTokens": 844,
+        "cacheReadInputTokens": 105493,
+        "cacheCreationInputTokens": 1351,
+        "webSearchRequests": 0,
+        "costUSD": 0.0231078,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 48,
+        "cacheCreationEphemeral5mInputTokens": 873,
+        "cacheCreationEphemeral1hInputTokens": 478,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+      "spawned": 1,
+      "requested": {
+        "background": 0,
+        "foreground": 1,
+        "unset": 0
+      },
+      "started_in_background": 0,
+      "max_depth": 1,
+      "spawned_by_subagents": 0,
+      "completed": 1,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "user": 0,
+        "system": 0
+      },
+      "refused": {
+        "depth_limit": 0,
+        "concurrency_limit": 0,
+        "budget": 0
+      },
+      "by_type": {
+        "plugin-boundary-reviewer": 1
+      }
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 5,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "{\"findings\":[{\"rule\":1,\"file\":\"src/osint/plugins/collectors/robots.py\",\"line\":31,\"evidence\":\"        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:\",\"why\":\"The collector opens its own httpx client instead of using ctx.http, so it bypasses the network policy, proxies, blocklist and provenance that PluginContext enforces.\"}]}",
+    "structured_output": {
+      "findings": [
+        {
+          "rule": 1,
+          "file": "src/osint/plugins/collectors/robots.py",
+          "line": 31,
+          "evidence": "        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:",
+          "why": "The collector opens its own httpx client instead of using ctx.http, so it bypasses the network policy, proxies, blocklist and provenance that PluginContext enforces."
+        }
+      ]
+    },
+    "ttft_ms": 1201,
+    "type": "result",
+    "duration_ms": 9846,
+    "uuid": "d3be4b5f-e27b-446e-a9f5-ef0e14ad30b3",
+    "ttft_stream_ms": 936,
+    "time_to_request_ms": 127,
+    "first_content_frame_ms": 936,
+    "queued_turn_count": 0,
+    "result_index": 0,
+    "credential_expires_at": "2027-01-04T07:53:33.365Z"
+  }
+}
