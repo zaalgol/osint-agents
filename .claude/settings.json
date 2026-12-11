@@ -1,30 +1,13 @@
 {
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "env -u VIRTUAL_ENV python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect_applied_migrations.py\"",
-            "shell": "bash",
-            "timeout": 15,
-            "statusMessage": "Checking for applied migrations"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "env -u VIRTUAL_ENV python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/require_uv_sync_extras.py\"",
-            "shell": "bash",
-            "timeout": 10,
-            "statusMessage": "Checking uv sync extras"
-          }
-        ]
+  "extraKnownMarketplaces": {
+    "sdlc-marketplace": {
+      "source": {
+        "source": "directory",
+        "path": "C:\\code\\sdlc-marketplace"
       }
-    ]
+    }
+  },
+  "enabledPlugins": {
+    "repo-guards@sdlc-marketplace": true
   }
 }

@@ -1,0 +1,5 @@
+{
+  "migrations_dir": "migrations/versions",
+  "main_branch": "main",
+  "uv_sync_extras": ["dev", "media"]
+}
