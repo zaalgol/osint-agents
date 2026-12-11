@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "sdlc-marketplace": {
+      "source": {
+        "source": "directory",
+        "path": "C:\\code\\sdlc-marketplace"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "repo-guards@sdlc-marketplace": true
+  }
+}
