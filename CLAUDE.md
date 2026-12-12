@@ -46,6 +46,11 @@ An OSINT workbench with a split brain:
   `uv run python -m osint ...`, `uv run python -m pytest` and `uv run python -m alembic`.
   PyAV and OpenCV 4 are blocked. OpenCV 5 and ctranslate2 work. Audio is decoded through
   Playwright's Chromium for that reason.
+  - **Build the venv on a signed Python.** Application Control also blocks
+  `.venv\Scripts\python.exe` when the venv is based on the Python that uv downloads,
+  because that build is unsigned. Install Python with `py install 3.12` and create the
+  venv with `uv venv --python <path to that python.exe>`. The user-level `uv.toml` sets
+  `python-preference = "only-system"`, so uv does not download its own.
 - **Always `uv sync --extra dev --extra media`.** A plain `uv sync` uninstalls pytest and
   the media stack.
 - **Ollama roles** (`config/models.yaml`):
